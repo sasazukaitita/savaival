@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>サバイバルゲーム</title>
+<style>
+    body {
+        margin: 0;
+        overflow: hidden;
+        background: black;
+        color: white;
+        font-family: sans-serif;
+        text-align: center;
+    }
+
+    #ui {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        font-size: 18px;
+    }
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+<div id="ui">HP: 100 | スコア: 0</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let keys = {};
+document.addEventListener("keydown", e => keys[e.key] = true);
+document.addEventListener("keyup", e => keys[e.key] = false);
+
+// プレイヤー
+const player = {
+    x: canvas.width / 2,
+    y: canvas.height / 2,
+    size: 20,
+    speed: 4,
+    hp: 100
+};
+
+// 弾
+let bullets = [];
+
+// 敵
+let enemies = [];
+let score = 0;
+
+// 弾発射（自動）
+setInterval(() => {
+    bullets.push({
+        x: player.x,
+        y: player.y,
+        size: 5,
+        speed: 6
+    });
+}, 300);
+
+// 敵生成
+setInterval(() => {
+    let edge = Math.floor(Math.random() * 4);
+    let x, y;
+
+    if (edge === 0) { x = 0; y = Math.random() * canvas.height; }
+    if (edge === 1) { x = canvas.width; y = Math.random() * canvas.height; }
+    if (edge === 2) { x = Math.random() * canvas.width; y = 0; }
+    if (edge === 3) { x = Math.random() * canvas.width; y = canvas.height; }
+
+    enemies.push({
+        x, y,
+        size: 15,
+        speed: 1 + Math.random() * 1.5
+    });
+}, 800);
+
+// ゲームループ
+function update() {
+    // 移動
+    if (keys["w"] || keys["ArrowUp"]) player.y -= player.speed;
+    if (keys["s"] || keys["ArrowDown"]) player.y += player.speed;
+    if (keys["a"] || keys["ArrowLeft"]) player.x -= player.speed;
+    if (keys["d"] || keys["ArrowRight"]) player.x += player.speed;
+
+    // 弾の移動
+    bullets.forEach(b => {
+        let dx = 0, dy = 0;
+
+        if (enemies.length > 0) {
+            let target = enemies[0];
+            dx = target.x - b.x;
+            dy = target.y - b.y;
+            let dist = Math.hypot(dx, dy);
+            b.x += dx / dist * b.speed;
+            b.y += dy / dist * b.speed;
+        }
+    });
+
+    // 敵の移動
+    enemies.forEach(e => {
+        let dx = player.x - e.x;
+        let dy = player.y - e.y;
+        let dist = Math.hypot(dx, dy);
+        e.x += dx / dist * e.speed;
+        e.y += dy / dist * e.speed;
+
+        // プレイヤーに当たる
+        if (dist < e.size + player.size) {
+            player.hp -= 1;
+        }
+    });
+
+    // 弾と敵の当たり判定
+    bullets.forEach((b, bi) => {
+        enemies.forEach((e, ei) => {
+            let dist = Math.hypot(b.x - e.x, b.y - e.y);
+            if (dist < b.size + e.size) {
+                enemies.splice(ei, 1);
+                bullets.splice(bi, 1);
+                score++;
+            }
+        });
+    });
+
+    // ゲームオーバー
+    if (player.hp <= 0) {
+        alert("ゲームオーバー！ スコア: " + score);
+        location.reload();
+    }
+}
+
+// 描画
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // プレイヤー
+    ctx.fillStyle = "cyan";
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, player.size, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 弾
+    ctx.fillStyle = "yellow";
+    bullets.forEach(b => {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.size, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    // 敵
+    ctx.fillStyle = "red";
+    enemies.forEach(e => {
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.size, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    document.getElementById("ui").innerText =
+        `HP: ${player.hp} | スコア: ${score}`;
+}
+
+// ループ
+function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+
+</body>
+</html>
